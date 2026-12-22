@@ -1,16 +1,49 @@
 {
   "references": [
     {
-      "path": "packages/core/ai"
+      "path": "packages/foundation/capabilities"
     },
     {
-      "path": "packages/core/ai-toolkit"
+      "path": "packages/foundation/khulnasoft"
     },
     {
-      "path": "packages/core/provider-utils"
+      "path": "packages/foundation/platform"
     },
     {
-      "path": "packages/core/runtime"
+      "path": "packages/foundation/provider"
+    },
+    {
+      "path": "packages/foundation/runtime"
+    },
+    {
+      "path": "packages/foundation/utils"
+    },
+    {
+      "path": "packages/foundation/valibot"
+    },
+    {
+      "path": "packages/ai/core"
+    },
+    {
+      "path": "packages/ai/generation"
+    },
+    {
+      "path": "packages/ai/multimodal"
+    },
+    {
+      "path": "packages/ai/reasoning"
+    },
+    {
+      "path": "packages/ai/structured"
+    },
+    {
+      "path": "packages/gateway/core"
+    },
+    {
+      "path": "packages/gateway/load-balancer"
+    },
+    {
+      "path": "packages/gateway/router"
     },
     {
       "path": "packages/providers/amazon-bedrock"
@@ -28,10 +61,10 @@
       "path": "packages/providers/baseten"
     },
     {
-      "path": "packages/providers/bytedance"
+      "path": "packages/providers/black-forest-labs"
     },
     {
-      "path": "packages/providers/black-forest-labs"
+      "path": "packages/providers/bytedance"
     },
     {
       "path": "packages/providers/cerebras"
@@ -68,6 +101,33 @@
     },
     {
       "path": "packages/providers/groq"
+    },
+    {
+      "path": "packages/providers/harness-acp"
+    },
+    {
+      "path": "packages/providers/harness-claude-code"
+    },
+    {
+      "path": "packages/providers/harness-cline"
+    },
+    {
+      "path": "packages/providers/harness-codex"
+    },
+    {
+      "path": "packages/providers/harness-cursor"
+    },
+    {
+      "path": "packages/providers/harness-grok-build"
+    },
+    {
+      "path": "packages/providers/harness-opencode"
+    },
+    {
+      "path": "packages/providers/harness-pi"
+    },
+    {
+      "path": "packages/providers/harness"
     },
     {
       "path": "packages/providers/huggingface"
@@ -109,43 +169,31 @@
       "path": "packages/providers/xai"
     },
     {
-      "path": "packages/adapters/angular"
+      "path": "packages/mcp/core"
     },
     {
-      "path": "packages/adapters/react"
+      "path": "packages/integrations/angular"
     },
     {
-      "path": "packages/adapters/rsc"
+      "path": "packages/integrations/langchain"
     },
     {
-      "path": "packages/adapters/svelte"
+      "path": "packages/integrations/llamaindex"
     },
     {
-      "path": "packages/adapters/vue"
+      "path": "packages/integrations/react"
     },
     {
-      "path": "packages/special/gateway"
+      "path": "packages/integrations/rsc"
     },
     {
-      "path": "packages/special/khulnasoft"
+      "path": "packages/integrations/svelte"
     },
     {
-      "path": "packages/validation/capabilities"
+      "path": "packages/integrations/vue"
     },
     {
-      "path": "packages/validation/provider"
-    },
-    {
-      "path": "packages/validation/valibot"
-    },
-    {
-      "path": "packages/infrastructure/test-server"
-    },
-    {
-      "path": "packages/special/codemod"
-    },
-    {
-      "path": "packages/special/devtools"
+      "path": "packages/ui/design"
     },
     {
       "path": "packages/ui/elements"
@@ -154,76 +202,268 @@
       "path": "packages/ui/shadcn-ui"
     },
     {
-      "path": "packages/langchain"
+      "path": "packages/ui/studio"
     },
     {
-      "path": "packages/llamaindex"
+      "path": "packages/tooling/cli"
     },
     {
-      "path": "packages/mcp"
+      "path": "packages/tooling/codegen"
     },
     {
-      "path": "examples/01-foundations/ai-functions"
+      "path": "packages/tooling/codemod"
     },
     {
-      "path": "examples/01-foundations/express"
+      "path": "packages/tooling/devtools"
     },
     {
-      "path": "examples/01-foundations/fastify"
+      "path": "packages/testing/test-server"
     },
     {
-      "path": "examples/01-foundations/hono"
+      "path": "packages/agents/core"
     },
     {
-      "path": "examples/01-foundations/node-http-server"
+      "path": "packages/agents/delegation"
     },
     {
-      "path": "examples/02-framework-integration/angular"
+      "path": "packages/agents/harness"
     },
     {
-      "path": "examples/02-framework-integration/nest"
+      "path": "packages/agents/loop"
     },
     {
-      "path": "examples/02-framework-integration/next-agent"
+      "path": "packages/agents/planner"
     },
     {
-      "path": "examples/02-framework-integration/next-fastapi"
+      "path": "packages/agents/skills"
     },
     {
-      "path": "examples/02-framework-integration/next-langchain"
+      "path": "packages/agents/teams"
     },
     {
-      "path": "examples/02-framework-integration/next-openai-pages"
+      "path": "packages/workflow/core"
     },
     {
-      "path": "examples/02-framework-integration/next-openai"
+      "path": "packages/workflow/durable"
     },
     {
-      "path": "examples/02-framework-integration/next"
+      "path": "packages/workflow/engine"
     },
     {
-      "path": "examples/02-framework-integration/nuxt-openai"
+      "path": "packages/workflow/events"
     },
     {
-      "path": "examples/03-integrations/mcp"
+      "path": "packages/workflow/queue"
     },
     {
-      "path": "examples/03-integrations/next-google-vertex"
+      "path": "packages/workflow/scheduler"
     },
     {
-      "path": "examples/03-integrations/next-openai-kasada-bot-protection"
+      "path": "packages/memory/core"
     },
     {
-      "path": "examples/03-integrations/next-openai-telemetry-sentry"
+      "path": "packages/memory/episodic"
     },
     {
-      "path": "examples/03-integrations/next-openai-telemetry"
+      "path": "packages/memory/long-term"
     },
     {
-      "path": "examples/03-integrations/next-openai-upstash-rate-limits"
+      "path": "packages/memory/semantic"
     },
     {
-      "path": "examples/04-tools/playground"
+      "path": "packages/memory/short-term"
+    },
+    {
+      "path": "packages/memory/storage"
+    },
+    {
+      "path": "packages/context/compression"
+    },
+    {
+      "path": "packages/context/core"
+    },
+    {
+      "path": "packages/context/routing"
+    },
+    {
+      "path": "packages/context/runtime"
+    },
+    {
+      "path": "packages/context/summarization"
+    },
+    {
+      "path": "packages/context/window"
+    },
+    {
+      "path": "packages/evals/benchmarks"
+    },
+    {
+      "path": "packages/evals/core"
+    },
+    {
+      "path": "packages/evals/datasets"
+    },
+    {
+      "path": "packages/evals/experiments"
+    },
+    {
+      "path": "packages/evals/regression"
+    },
+    {
+      "path": "packages/evals/scorers"
+    },
+    {
+      "path": "packages/observability/cost"
+    },
+    {
+      "path": "packages/observability/logging"
+    },
+    {
+      "path": "packages/observability/metrics"
+    },
+    {
+      "path": "packages/observability/replay"
+    },
+    {
+      "path": "packages/observability/telemetry"
+    },
+    {
+      "path": "packages/observability/tracing"
+    },
+    {
+      "path": "packages/security/audit"
+    },
+    {
+      "path": "packages/security/auth"
+    },
+    {
+      "path": "packages/security/isolation"
+    },
+    {
+      "path": "packages/security/policy"
+    },
+    {
+      "path": "packages/security/rbac"
+    },
+    {
+      "path": "packages/security/secrets"
+    },
+    {
+      "path": "packages/sandbox/core"
+    },
+    {
+      "path": "packages/sandbox/execution"
+    },
+    {
+      "path": "packages/sandbox/filesystem"
+    },
+    {
+      "path": "packages/sandbox/isolation"
+    },
+    {
+      "path": "packages/sandbox/network"
+    },
+    {
+      "path": "packages/retrieval/core"
+    },
+    {
+      "path": "packages/retrieval/embeddings"
+    },
+    {
+      "path": "packages/retrieval/indexing"
+    },
+    {
+      "path": "packages/retrieval/rag"
+    },
+    {
+      "path": "packages/retrieval/reranking"
+    },
+    {
+      "path": "packages/retrieval/vector"
+    },
+    {
+      "path": "packages/tools/approval"
+    },
+    {
+      "path": "packages/tools/core"
+    },
+    {
+      "path": "packages/tools/discovery"
+    },
+    {
+      "path": "packages/tools/execution"
+    },
+    {
+      "path": "packages/tools/permissions"
+    },
+    {
+      "path": "packages/tools/registry"
+    },
+    {
+      "path": "tools/memory-benchmark"
+    },
+    {
+      "path": "apps/api"
+    },
+    {
+      "path": "apps/cli"
+    },
+    {
+      "path": "services/control-plane"
+    },
+    {
+      "path": "services/publisher"
+    },
+    {
+      "path": "services/repository-indexer"
+    },
+    {
+      "path": "services/verification-service"
+    },
+    {
+      "path": "services/workflow-worker"
+    },
+    {
+      "path": "packages/platform/agent-evals"
+    },
+    {
+      "path": "packages/platform/agent-planner"
+    },
+    {
+      "path": "packages/platform/agent-runtime"
+    },
+    {
+      "path": "packages/platform/architecture-graph"
+    },
+    {
+      "path": "packages/platform/context-engine"
+    },
+    {
+      "path": "packages/platform/contracts"
+    },
+    {
+      "path": "packages/platform/domain"
+    },
+    {
+      "path": "packages/platform/model-adapters"
+    },
+    {
+      "path": "packages/platform/model-router"
+    },
+    {
+      "path": "packages/platform/repo-index"
+    },
+    {
+      "path": "packages/platform/sandbox"
+    },
+    {
+      "path": "packages/platform/tool-registry"
+    },
+    {
+      "path": "packages/platform/workflow"
+    },
+    {
+      "path": "packages/platform/workspace-tools"
     }
   ],
   "include": [],

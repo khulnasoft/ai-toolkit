@@ -1,0 +1,379 @@
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from 'node:http';
+import type { ControlPlane } from '@ai-toolkit/control-plane';
+import {
+  ApprovalRequestNotFoundError,
+  ApprovalRequestStateError,
+  ApprovalRequiredError,
+  ApprovalStateError,
+  PlanCreationConflictError,
+  PublicationStateError,
+  PublicationUnavailableError,
+  TaskNotFoundError,
+  VerifiedCandidateNotFoundError,
+} from '@ai-toolkit/control-plane';
+import {
+  ConcurrencyConflictError,
+  InvalidTransitionError,
+  ValidationError,
+} from '@ai-toolkit/platform-domain';
+import type { ApprovalGrantInput } from '@ai-toolkit/control-plane';
+import type {
+  ApprovalRequestDecision,
+  ApprovalRequestStatus,
+} from '@ai-toolkit/platform-contracts';
+import {
+  isTerminalTaskStatus,
+  type EventEnvelope,
+  type SubmitTaskRequest,
+} from '@ai-toolkit/platform-contracts';
+
+export interface ApiServerOptions {
+  controlPlane: ControlPlane;
+  /** When set, /v1/* requests must carry `Authorization: Bearer <token>`. */
+  token?: string;
+  maxBodyBytes?: number;
+}
+
+const MAX_BODY_BYTES = 1024 * 1024;
+
+function send(res: ServerResponse, status: number, body: unknown): void {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, { 'content-type': 'application/json' });
+  res.end(payload);
+}
+
+function sendError(
+  res: ServerResponse,
+  status: number,
+  code: string,
+  message: string,
+): void {
+  send(res, status, { error: { code, message } });
+}
+
+function readBody(req: IncomingMessage, limit: number): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(new Error('request body too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (chunks.length === 0) return resolve(undefined);
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(new Error('invalid JSON body'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function isAuthorized(
+  req: IncomingMessage,
+  token: string | undefined,
+): boolean {
+  if (!token) return true;
+  const header = req.headers.authorization;
+  return header === `Bearer ${token}`;
+}
+
+const SSE_POLL_MS = 500;
+const SSE_HEARTBEAT_MS = 15_000;
+
+/**
+ * Server-Sent Events stream of a task's domain events (blueprint `09` §1).
+ * Replays stored events, then polls the task store for appends until the task
+ * reaches a terminal status or the client disconnects.
+ */
+async function streamTaskEvents(
+  req: IncomingMessage,
+  res: ServerResponse,
+  controlPlane: ControlPlane,
+  taskId: string,
+): Promise<void> {
+  const stored = await controlPlane.getTask(taskId);
+  if (!stored) throw new TaskNotFoundError(taskId);
+
+  res.writeHead(200, {
+    'content-type': 'text/event-stream',
+    'cache-control': 'no-cache',
+    connection: 'keep-alive',
+    'x-accel-buffering': 'no',
+  });
+
+  let closed = false;
+  let cursor = 0;
+  const write = (chunk: string) => {
+    if (!closed) res.write(chunk);
+  };
+  const sendEvent = (event: EventEnvelope) =>
+    write(`event: ${event.eventType}\ndata: ${JSON.stringify(event)}\n\n`);
+  const cleanup = () => {
+    if (closed) return;
+    closed = true;
+    clearInterval(poll);
+    clearInterval(beat);
+    res.end();
+  };
+
+  for (const event of stored.events) sendEvent(event);
+  cursor = stored.events.length;
+
+  const poll = setInterval(() => {
+    void (async () => {
+      try {
+        const current = await controlPlane.getTask(taskId);
+        if (!current) {
+          write('event: error\ndata: {"message":"task not found"}\n\n');
+          cleanup();
+          return;
+        }
+        for (; cursor < current.events.length; cursor++) {
+          sendEvent(current.events[cursor]);
+        }
+        if (isTerminalTaskStatus(current.task.status)) {
+          write('event: end\ndata: {}\n\n');
+          cleanup();
+        }
+      } catch {
+        // Transient store error — keep streaming; next poll retries.
+      }
+    })();
+  }, SSE_POLL_MS);
+  const beat = setInterval(() => write(': ping\n\n'), SSE_HEARTBEAT_MS);
+  beat.unref?.();
+
+  req.on('close', cleanup);
+}
+
+export function createApiServer(options: ApiServerOptions): Server {
+  const { controlPlane } = options;
+  const maxBody = options.maxBodyBytes ?? MAX_BODY_BYTES;
+
+  return createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      const path = url.pathname;
+
+      if (path === '/healthz') {
+        return send(res, 200, { ok: true });
+      }
+
+      if (!path.startsWith('/v1/')) {
+        return sendError(res, 404, 'not_found', 'unknown route');
+      }
+      if (!isAuthorized(req, options.token)) {
+        return sendError(
+          res,
+          401,
+          'unauthorized',
+          'missing or invalid bearer token',
+        );
+      }
+
+      // POST /v1/tasks
+      if (req.method === 'POST' && path === '/v1/tasks') {
+        const body = (await readBody(req, maxBody)) as SubmitTaskRequest;
+        const stored = await controlPlane.submitTask(body);
+        return send(res, 201, { task: stored.task });
+      }
+
+      // GET /v1/tasks?projectId=...
+      if (req.method === 'GET' && path === '/v1/tasks') {
+        const projectId = url.searchParams.get('projectId');
+        if (!projectId) {
+          return sendError(
+            res,
+            400,
+            'bad_request',
+            'projectId query parameter is required',
+          );
+        }
+        const tasks = await controlPlane.listTasks(projectId);
+        return send(res, 200, { tasks: tasks.map(t => t.task) });
+      }
+
+      // GET /v1/approval-requests?status=pending&taskId=...
+      // POST /v1/approval-requests/:id/decision
+      const requestMatch = path.match(
+        /^\/v1\/approval-requests(?:\/([^/]+)\/decision)?$/,
+      );
+      if (requestMatch) {
+        const requestId = requestMatch[1]
+          ? decodeURIComponent(requestMatch[1])
+          : undefined;
+
+        if (req.method === 'GET' && !requestId) {
+          const status = url.searchParams.get('status');
+          const taskId = url.searchParams.get('taskId') ?? undefined;
+          const requests = await controlPlane.listApprovalRequests({
+            taskId,
+            status: (status as ApprovalRequestStatus | null) ?? undefined,
+          });
+          return send(res, 200, { requests });
+        }
+
+        if (req.method === 'POST' && requestId) {
+          const body = (await readBody(
+            req,
+            maxBody,
+          )) as ApprovalRequestDecision;
+          const request = await controlPlane.decideApprovalRequest(
+            requestId,
+            body,
+          );
+          return send(res, 200, { request });
+        }
+
+        return sendError(res, 404, 'not_found', 'unknown route');
+      }
+
+      const taskMatch = path.match(
+        /^\/v1\/tasks\/([^/]+)(\/(events\/stream|events|cancel|plan|artifacts|approvals|approval-requests|publish))?$/,
+      );
+      if (taskMatch) {
+        const taskId = decodeURIComponent(taskMatch[1]);
+        const sub = taskMatch[3];
+
+        if (req.method === 'GET' && !sub) {
+          const stored = await controlPlane.getTask(taskId);
+          if (!stored) throw new TaskNotFoundError(taskId);
+          return send(res, 200, { task: stored.task, events: stored.events });
+        }
+
+        if (req.method === 'GET' && sub === 'events') {
+          const stored = await controlPlane.getTask(taskId);
+          if (!stored) throw new TaskNotFoundError(taskId);
+          return send(res, 200, { events: stored.events });
+        }
+
+        if (req.method === 'GET' && sub === 'events/stream') {
+          await streamTaskEvents(req, res, controlPlane, taskId);
+          return;
+        }
+
+        if (req.method === 'POST' && sub === 'cancel') {
+          const stored = await controlPlane.cancelTask(taskId);
+          return send(res, 200, { task: stored.task });
+        }
+
+        if (req.method === 'POST' && sub === 'plan') {
+          const plan = await controlPlane.createPlan(taskId);
+          return send(res, 201, { plan });
+        }
+
+        if (req.method === 'GET' && sub === 'plan') {
+          const plan = await controlPlane.getPlan(taskId);
+          if (!plan) {
+            return sendError(res, 404, 'not_found', 'plan not found');
+          }
+          return send(res, 200, { plan });
+        }
+
+        if (req.method === 'GET' && sub === 'artifacts') {
+          const artifacts = await controlPlane.listArtifacts(taskId);
+          return send(res, 200, { artifacts });
+        }
+
+        if (req.method === 'POST' && sub === 'approvals') {
+          const body = (await readBody(req, maxBody)) as ApprovalGrantInput;
+          const approval = await controlPlane.grantApproval(taskId, body);
+          return send(res, 201, { approval });
+        }
+
+        if (req.method === 'GET' && sub === 'approval-requests') {
+          const requests = await controlPlane.listApprovalRequests({ taskId });
+          return send(res, 200, { requests });
+        }
+
+        if (req.method === 'POST' && sub === 'approval-requests') {
+          const body = ((await readBody(req, maxBody)) ?? {}) as {
+            requestedBy?: string;
+            expiresAt?: string;
+          };
+          const request = await controlPlane.requestApproval(taskId, body);
+          return send(res, 201, { request });
+        }
+
+        if (req.method === 'POST' && sub === 'publish') {
+          const body = ((await readBody(req, maxBody)) ?? {}) as {
+            approvalId?: string;
+          };
+          const result = await controlPlane.publish(taskId, {
+            approvalId: body.approvalId,
+          });
+          if (!result.ok) {
+            return sendError(
+              res,
+              409,
+              'publication_rejected',
+              result.detail
+                ? `${result.reason}: ${result.detail}`
+                : result.reason,
+            );
+          }
+          return send(res, 200, {
+            pr: result.pr,
+            auditEventId: result.auditEventId,
+          });
+        }
+      }
+
+      return sendError(res, 404, 'not_found', 'unknown route');
+    } catch (error) {
+      if (error instanceof TaskNotFoundError) {
+        return sendError(res, 404, 'not_found', error.message);
+      }
+      if (error instanceof ApprovalRequestNotFoundError) {
+        return sendError(res, 404, 'not_found', error.message);
+      }
+      if (error instanceof PlanCreationConflictError) {
+        return sendError(res, 409, 'conflict', error.message);
+      }
+      if (error instanceof PublicationUnavailableError) {
+        return sendError(res, 503, 'publication_unavailable', error.message);
+      }
+      if (
+        error instanceof PublicationStateError ||
+        error instanceof ApprovalStateError ||
+        error instanceof ApprovalRequestStateError ||
+        error instanceof ApprovalRequiredError ||
+        error instanceof VerifiedCandidateNotFoundError
+      ) {
+        return sendError(res, 409, 'conflict', error.message);
+      }
+      if (error instanceof ValidationError) {
+        return sendError(res, 400, 'validation_error', error.message);
+      }
+      if (
+        error instanceof InvalidTransitionError ||
+        error instanceof ConcurrencyConflictError
+      ) {
+        return sendError(res, 409, 'conflict', error.message);
+      }
+      if (error instanceof Error && error.message === 'invalid JSON body') {
+        return sendError(res, 400, 'bad_request', error.message);
+      }
+      if (
+        error instanceof Error &&
+        error.message === 'request body too large'
+      ) {
+        return sendError(res, 413, 'payload_too_large', error.message);
+      }
+      sendError(res, 500, 'internal_error', 'unexpected error');
+    }
+  });
+}

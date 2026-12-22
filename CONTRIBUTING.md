@@ -38,7 +38,7 @@ We're always looking for suggestions to make our project better. If you have an 
 ## Improving Documentation
 
 Documentation is crucial for understanding and using our project effectively.
-You can find the content of our docs under `apps/docs/content/`.
+You can find the content of our docs under `content/`.
 
 To fix smaller typos, you can edit the code directly in GitHub or use Github.dev (press `.` in Github).
 
@@ -135,7 +135,7 @@ Please run `pnpm update-references` in workspace root to update the `references`
 
 ## Learn More
 
-- **Architecture**: `ARCHITECTURE_REDESIGN.md`
+- **Architecture**: `architecture/PROJECT-STRUCTURE.md` + `architecture/domain-mapping.md`
 - **Quick Reference**: `ARCHITECTURE_QUICK_REFERENCE.md`
 - **Onboarding**: `CONTRIBUTOR_ONBOARDING.md`
 - **Decisions**: `ADR/` directory

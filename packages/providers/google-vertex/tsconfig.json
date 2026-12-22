@@ -16,13 +16,13 @@
   ],
   "references": [
     {
-      "path": "../../core/provider-utils"
+      "path": "../../foundation/provider"
     },
     {
-      "path": "../../infrastructure/test-server"
+      "path": "../../foundation/utils"
     },
     {
-      "path": "../../validation/provider"
+      "path": "../../testing/test-server"
     },
     {
       "path": "../anthropic"

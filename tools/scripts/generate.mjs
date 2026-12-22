@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
-const TEMPLATES_DIR = path.join(ROOT, 'tools', 'templates');
+const _TEMPLATES_DIR = path.join(ROOT, 'tools', 'templates');
 
 const args = process.argv.slice(2);
 const type = args[0];
@@ -35,71 +35,33 @@ if (!type || !name || type === '--help' || type === '-h') {
 }
 
 const generators = {
-  provider() {
-    const targetDir = path.join(ROOT, 'packages', 'providers', name);
-    if (fs.existsSync(targetDir)) {
-      console.error(`❌ Provider "${name}" already exists at packages/providers/${name}`);
-      process.exit(1);
-    }
-    fs.mkdirSync(path.join(targetDir, 'src'), { recursive: true });
-    fs.mkdirSync(path.join(targetDir, 'tests'), { recursive: true });
-
-    fs.writeFileSync(
-      path.join(targetDir, 'package.json'),
-      JSON.stringify(
-        {
-          name: `@ai-toolkit/${name}`,
-          version: '0.0.1',
-          private: false,
-          type: 'module',
-          scripts: {
-            build: 'tsup',
-            test: 'vitest',
-            'type-check': 'tsc --noEmit',
-          },
-          peerDependencies: {
-            '@ai-toolkit/provider': 'workspace:*',
-          },
-        },
-        null,
-        2,
-      ) + '\n',
+  async provider() {
+    // Canonical provider scaffolding lives in tools/create-ai-provider.
+    // This branch forwards so `pnpm generate provider` keeps working.
+    const { spawn } = await import('node:child_process');
+    const createScript = path.join(
+      ROOT,
+      'tools',
+      'create-ai-provider',
+      'src',
+      'index.js',
     );
-
-    fs.writeFileSync(
-      path.join(targetDir, 'src', 'index.ts'),
-      `// ${name} provider
-// TODO: Implement createLanguageModel() and other exports
-`,
+    const child = spawn(
+      process.execPath,
+      [createScript, name, '--no-install'],
+      {
+        stdio: 'inherit',
+      },
     );
-
-    fs.writeFileSync(
-      path.join(targetDir, 'README.md'),
-      `# @ai-toolkit/${name}
-
-${name} provider for the AI TOOLKIT.
-
-## Installation
-
-\`\`\`bash
-pnpm add @ai-toolkit/${name}
-\`\`\`
-
-## Usage
-
-\`\`\`typescript
-import { create${name.charAt(0).toUpperCase() + name.slice(1)} } from '@ai-toolkit/${name}';
-\`\`\`
-`,
-    );
-
-    console.log(`✅ Created provider at packages/providers/${name}`);
+    child.on('exit', code => process.exit(code ?? 1));
   },
 
   adapter() {
     const targetDir = path.join(ROOT, 'packages', 'adapters', name);
     if (fs.existsSync(targetDir)) {
-      console.error(`❌ Adapter "${name}" already exists at packages/adapters/${name}`);
+      console.error(
+        `❌ Adapter "${name}" already exists at packages/adapters/${name}`,
+      );
       process.exit(1);
     }
     fs.mkdirSync(path.join(targetDir, 'src'), { recursive: true });
@@ -107,7 +69,7 @@ import { create${name.charAt(0).toUpperCase() + name.slice(1)} } from '@ai-toolk
 
     fs.writeFileSync(
       path.join(targetDir, 'package.json'),
-      JSON.stringify(
+      `${JSON.stringify(
         {
           name: `@ai-toolkit/${name}`,
           version: '0.0.1',
@@ -124,7 +86,7 @@ import { create${name.charAt(0).toUpperCase() + name.slice(1)} } from '@ai-toolk
         },
         null,
         2,
-      ) + '\n',
+      )}\n`,
     );
 
     fs.writeFileSync(
@@ -144,14 +106,16 @@ import { create${name.charAt(0).toUpperCase() + name.slice(1)} } from '@ai-toolk
 
     const targetDir = path.join(ROOT, 'examples', level, name);
     if (fs.existsSync(targetDir)) {
-      console.error(`❌ Example "${name}" already exists at examples/${level}/${name}`);
+      console.error(
+        `❌ Example "${name}" already exists at examples/${level}/${name}`,
+      );
       process.exit(1);
     }
     fs.mkdirSync(targetDir, { recursive: true });
 
     fs.writeFileSync(
       path.join(targetDir, 'example.json'),
-      JSON.stringify(
+      `${JSON.stringify(
         {
           name,
           title: name,
@@ -164,7 +128,7 @@ import { create${name.charAt(0).toUpperCase() + name.slice(1)} } from '@ai-toolk
         },
         null,
         2,
-      ) + '\n',
+      )}\n`,
     );
 
     fs.writeFileSync(
@@ -181,7 +145,9 @@ import { create${name.charAt(0).toUpperCase() + name.slice(1)} } from '@ai-toolk
 if (generators[type]) {
   generators[type]();
 } else {
-  console.error(`❌ Unknown type: "${type}". Use: provider, adapter, or example`);
+  console.error(
+    `❌ Unknown type: "${type}". Use: provider, adapter, or example`,
+  );
   showHelp();
   process.exit(1);
 }

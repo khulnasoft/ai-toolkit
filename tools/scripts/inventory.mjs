@@ -11,17 +11,25 @@
  *   - public API surface (exports map leaf entries)
  */
 
-import fs from 'fs';
-import path from 'path';
-import { builtinModules } from 'module';
-import { fileURLToPath } from 'url';
+import fs from 'node:fs';
+import { builtinModules } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
 const OUT_DIR = path.join(ROOT, 'build');
 const OUT_FILE = path.join(OUT_DIR, 'inventory.json');
 
-const DOMAINS = ['core', 'providers', 'adapters', 'mcp', 'special', 'validation', 'infrastructure'];
+const DOMAINS = [
+  'core',
+  'providers',
+  'adapters',
+  'mcp',
+  'special',
+  'validation',
+  'infrastructure',
+];
 const PRUNE = new Set([
   'node_modules',
   '.git',
@@ -52,11 +60,12 @@ function readWorkspaceGlobs() {
 }
 
 function globToRegex(glob) {
+  const doubleStarPlaceholder = '\u0000';
   const escaped = glob
     .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*\*/g, '\u0000')
+    .replace(/\*\*/g, doubleStarPlaceholder)
     .replace(/\*/g, '[^/]*')
-    .replace(/\u0000/g, '.*');
+    .replaceAll(doubleStarPlaceholder, '.*');
   return new RegExp(`^${escaped}$`);
 }
 
@@ -81,12 +90,14 @@ function readJson(file) {
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (error) {
-    console.error(`  ! invalid JSON: ${path.relative(ROOT, file)} (${error.message})`);
+    console.error(
+      `  ! invalid JSON: ${path.relative(ROOT, file)} (${error.message})`,
+    );
     return null;
   }
 }
 
-function classifyDependency(name, packageNames, workspaceGlobs) {
+function classifyDependency(name, packageNames, _workspaceGlobs) {
   if (name.startsWith('node:') || builtinModules.includes(name)) {
     return 'node-builtin';
   }
@@ -150,13 +161,18 @@ function analyzeRuntimeAssumptions(pkgDir) {
         } catch {
           continue;
         }
-        for (const m of content.matchAll(/from\s+['"]((?:node:)?[a-zA-Z0-9_@/-]+)['"]/g)) {
+        for (const m of content.matchAll(
+          /from\s+['"]((?:node:)?[a-zA-Z0-9_@/-]+)['"]/g,
+        )) {
           const spec = m[1];
           if (spec.startsWith('node:') || builtinModules.includes(spec)) {
-            assumptions.nodeBuiltins.add(spec.startsWith('node:') ? spec : `node:${spec}`);
+            assumptions.nodeBuiltins.add(
+              spec.startsWith('node:') ? spec : `node:${spec}`,
+            );
           }
         }
-        if (/globalThis\.fetch\b/.test(content)) assumptions.usesGlobalFetch = true;
+        if (/globalThis\.fetch\b/.test(content))
+          assumptions.usesGlobalFetch = true;
       }
     }
   };
@@ -185,8 +201,7 @@ function main() {
 
   const candidateDirs = walk(path.join(ROOT, 'packages'))
     .concat(walk(path.join(ROOT, 'tools')))
-    .concat(walk(path.join(ROOT, 'examples')))
-    .concat(walk(path.join(ROOT, 'apps')));
+    .concat(walk(path.join(ROOT, 'examples')));
 
   const packages = [];
   const packageNames = new Set();
@@ -194,7 +209,9 @@ function main() {
 
   for (const dir of candidateDirs) {
     const rel = path.relative(ROOT, dir).split(path.sep).join('/');
-    const matchedGlobs = regexes.filter(({ regex }) => regex.test(rel)).map(({ glob }) => glob);
+    const matchedGlobs = regexes
+      .filter(({ regex }) => regex.test(rel))
+      .map(({ glob }) => glob);
     if (matchedGlobs.length === 0) continue;
 
     const manifest = readJson(path.join(dir, 'package.json'));
@@ -254,14 +271,38 @@ function main() {
   }));
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
-  fs.writeFileSync(
-    OUT_FILE,
-    JSON.stringify({ generatedAt: new Date().toISOString(), packages: enriched }, null, 2),
-  );
+  const payload = { generatedAt: new Date().toISOString(), packages: enriched };
+
+  // `--check` (CI freshness gate): compare against the committed file,
+  // ignoring the `generatedAt` timestamp. Exits 1 when stale.
+  if (process.argv.includes('--check')) {
+    let committed;
+    try {
+      committed = JSON.parse(fs.readFileSync(OUT_FILE, 'utf8'));
+    } catch {
+      console.error(
+        `Missing committed inventory: ${path.relative(ROOT, OUT_FILE)}`,
+      );
+      process.exit(1);
+    }
+    const same =
+      JSON.stringify(committed.packages) === JSON.stringify(payload.packages);
+    if (!same) {
+      console.error(
+        `Stale inventory: ${path.relative(ROOT, OUT_FILE)} does not match the workspace. Run \`pnpm inventory\` and commit the result.`,
+      );
+      process.exit(1);
+    }
+    console.log(`Inventory is fresh (${enriched.length} packages).`);
+    return;
+  }
+
+  fs.writeFileSync(OUT_FILE, JSON.stringify(payload, null, 2));
 
   const byDomain = {};
   for (const pkg of enriched) {
-    (byDomain[pkg.domain] = byDomain[pkg.domain] || []).push(pkg.name);
+    byDomain[pkg.domain] = byDomain[pkg.domain] || [];
+    byDomain[pkg.domain].push(pkg.name);
   }
 
   console.log('\nWorkspace Inventory\n');
@@ -272,13 +313,18 @@ function main() {
     console.log(`  ${domain}: ${names.length} (${names.join(', ')})`);
   }
   const withoutSource = enriched.filter(pkg => !pkg.source);
-  const nodeImporters = enriched.filter(pkg => pkg.runtimeAssumptions.nodeBuiltins.length > 0);
+  const nodeImporters = enriched.filter(
+    pkg => pkg.runtimeAssumptions.nodeBuiltins.length > 0,
+  );
   const coreNodeImports = enriched.filter(
-    pkg => pkg.domain === 'core' && pkg.runtimeAssumptions.nodeBuiltins.length > 0,
+    pkg =>
+      pkg.domain === 'core' && pkg.runtimeAssumptions.nodeBuiltins.length > 0,
   );
   console.log(`\nPackages without source entry: ${withoutSource.length}`);
   console.log(`Packages importing Node builtins: ${nodeImporters.length}`);
-  console.log(`Core packages importing Node builtins: ${coreNodeImports.length}`);
+  console.log(
+    `Core packages importing Node builtins: ${coreNodeImports.length}`,
+  );
   console.log(`\nWrote ${path.relative(ROOT, OUT_FILE)}`);
 }
 
